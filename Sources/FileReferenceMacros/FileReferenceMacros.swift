@@ -84,6 +84,7 @@ public struct FileReferenceMacro: PeerMacro {
         case notAFunctionOrInitializer
         case noFileReferenceArgument
         case noDefaultReturnValue
+        case noEffect
     }
 
 #if Foundation
@@ -97,13 +98,19 @@ public struct FileReferenceMacro: PeerMacro {
         providingPeersOf declaration: some SwiftSyntax.DeclSyntaxProtocol,
         in context: some SwiftSyntaxMacros.MacroExpansionContext
     ) throws -> [DeclSyntax] {
-        if let function = declaration.as(FunctionDeclSyntax.self) {
+        let expansion = if let function = declaration.as(FunctionDeclSyntax.self) {
             try self.expansion(function: function, node: node, context: context)
         } else if let function = declaration.as(InitializerDeclSyntax.self) {
             try self.expansion(function: function, node: node, context: context)
         } else {
             throw Error.notAFunctionOrInitializer
         }
+
+        if expansion.isEmpty {
+            throw Error.noEffect
+        }
+
+        return expansion
     }
 
     private static func expansion(

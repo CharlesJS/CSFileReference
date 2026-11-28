@@ -3866,6 +3866,19 @@ struct MacroTests {
         )
     }
 
+    @Test
+    func failsWhenMacroHasNoEffect() {
+        MacroTests.expectError(
+            """
+            @FileReference()
+            func foo(file: some FileReference) async throws {
+                try await Task.sleep(1000)
+            }
+            """,
+            errorName: "noEffect"
+        )
+    }
+
     private static func expectExpansion(
         _ originalSource: String,
         expandedSource: String,
