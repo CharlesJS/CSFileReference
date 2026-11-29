@@ -283,6 +283,43 @@ struct MacroTests {
             )
         }
 
+        @Test("generic parameter defined in containing type")
+        func expandsAsyncFunctionWithGenericParameterDefinedInContainingType() {
+            MacroTests.expectExpansion(
+                """
+                struct Parent<F: FileReference> {
+                    @FileReference(.filePath("path"), .fileDescriptor("fileDescriptor"), .rawData("data"))
+                    func foo(ref: F) async throws -> String {
+                        return "Foo"
+                    }
+                }
+                """,
+                expandedSource: """
+                struct Parent<F: FileReference> {
+                    func foo(ref: F) async throws -> String {
+                        return "Foo"
+                    }
+                
+                    func foo(ref: F) throws -> String where F: SyncFileReference {
+                        return "Foo"
+                    }
+                
+                    func foo(path: FilePath) throws -> String where F == SystemFileReference {
+                        try foo(ref: SystemFileReference(path: path))
+                    }
+                
+                    func foo(fileDescriptor: FileDescriptor, closeWhenDone: Bool) throws -> String where F == SystemFileReference {
+                        try foo(ref: SystemFileReference(fileDescriptor: fileDescriptor, closeWhenDone: closeWhenDone))
+                    }
+                
+                    func foo(data: some Collection<UInt8>) throws -> String where F == RawDataFileReference {
+                        try foo(ref: RawDataFileReference(data: data))
+                    }
+                }
+                """
+            )
+        }
+
         @Test("multiple generic parameters")
         func expandsAsyncFunctionWithMultipleGenericParameters() {
             MacroTests.expectExpansion(
@@ -885,7 +922,7 @@ struct MacroTests {
                             self.file = file
                         }
 
-                        init(file: F) throws {
+                        init(file: F) throws where F: SyncFileReference {
                             self.file = file
                         }
 
@@ -1694,7 +1731,7 @@ struct MacroTests {
                             self.file = file
                         }
 
-                        init(file: F) throws {
+                        init(file: F) throws where F: SyncFileReference {
                             self.file = file
                         }
 
@@ -2503,7 +2540,7 @@ struct MacroTests {
                             self.file = file
                         }
 
-                        init(file: F) throws {
+                        init(file: F) throws where F: SyncFileReference {
                             self.file = file
                         }
 

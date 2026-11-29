@@ -134,7 +134,7 @@ public struct FileReferenceMacro: PeerMacro {
 
         let isClass = context.lexicalContext.first?.is(ClassDeclSyntax.self) == true
 
-        if let syncFunction = self.syncVersion(of: function, forceSync: forceSync) {
+        if let syncFunction = self.syncVersion(of: function, contextType: contextType, forceSync: forceSync) {
             return try [
                 DeclSyntax(syncFunction.with(\.attributes, []))
             ] + self.expansion(function: syncFunction, node: node, context: context)
@@ -174,7 +174,7 @@ public struct FileReferenceMacro: PeerMacro {
         return nil
     }
 
-    private static func syncVersion<F: FuncOrInit>(of function: F, forceSync: Bool) -> F? {
+    private static func syncVersion<F: FuncOrInit>(of function: F, contextType: String?, forceSync: Bool) -> F? {
         guard function.signature.effectSpecifiers?.asyncSpecifier?.tokenKind ~= .keyword(SwiftSyntax.Keyword.async),
               let syncBody = self.syncBody(for: function, forceSync: forceSync) else {
             return nil
@@ -207,26 +207,41 @@ public struct FileReferenceMacro: PeerMacro {
             syncFunc.genericParameterClause = genericParameterClause
         }
 
-        if var genericWhereClause = syncFunc.genericWhereClause {
-            for index in genericWhereClause.requirements.indices {
-                switch genericWhereClause.requirements[index].requirement {
-                case .sameTypeRequirement(var requirement):
-                    switch requirement.rightType {
-                    case .type(var type):
-                        self.replaceType("FileReference", in: &type, with: "SyncFileReference")
-                        requirement.rightType = .type(type)
-                    case .expr:
-                        break
-                    }
-                    genericWhereClause.requirements[index].requirement = .sameTypeRequirement(requirement)
-                case .conformanceRequirement(var requirement):
-                    self.replaceType("FileReference", in: &requirement.rightType, with: "SyncFileReference")
-                    genericWhereClause.requirements[index].requirement = .conformanceRequirement(requirement)
-                case .layoutRequirement:
+        var genericWhereClause = syncFunc.genericWhereClause ?? GenericWhereClauseSyntax(requirements: [])
+        for index in genericWhereClause.requirements.indices {
+            switch genericWhereClause.requirements[index].requirement {
+            case .sameTypeRequirement(var requirement):
+                switch requirement.rightType {
+                case .type(var type):
+                    self.replaceType("FileReference", in: &type, with: "SyncFileReference")
+                    requirement.rightType = .type(type)
+                case .expr:
                     break
                 }
+                genericWhereClause.requirements[index].requirement = .sameTypeRequirement(requirement)
+            case .conformanceRequirement(var requirement):
+                self.replaceType("FileReference", in: &requirement.rightType, with: "SyncFileReference")
+                genericWhereClause.requirements[index].requirement = .conformanceRequirement(requirement)
+            case .layoutRequirement:
+                break
+            }
+        }
+
+        if let contextType {
+            let requirement = GenericRequirementSyntax.Requirement(ConformanceRequirementSyntax(
+                leftType: IdentifierTypeSyntax(name: .identifier(contextType)),
+                rightType: IdentifierTypeSyntax(name: .identifier("SyncFileReference"))
+            ))
+
+            if !genericWhereClause.requirements.isEmpty {
+                let index = genericWhereClause.requirements.index(before: genericWhereClause.requirements.endIndex)
+                genericWhereClause.requirements[index].trailingComma = .commaToken()
             }
 
+            genericWhereClause.requirements.append(.init(requirement: requirement))
+        }
+
+        if !genericWhereClause.requirements.isEmpty {
             syncFunc.genericWhereClause = genericWhereClause
         }
 
@@ -561,6 +576,13 @@ public struct FileReferenceMacro: PeerMacro {
 
         if let existingWhereClause = funcOrInit.genericWhereClause {
             var newRequirements = existingWhereClause.requirements
+            while let existingIndex = newRequirements.firstIndex(where: {
+                let conformance = $0.requirement.as(ConformanceRequirementSyntax.self)
+                return conformance?.leftType.as(IdentifierTypeSyntax.self)?.name.text == contextType
+            }) {
+                newRequirements.remove(at: existingIndex)
+            }
+
             if !newRequirements.isEmpty {
                 newRequirements[newRequirements.index(before: newRequirements.endIndex)].trailingComma = .commaToken()
             }
