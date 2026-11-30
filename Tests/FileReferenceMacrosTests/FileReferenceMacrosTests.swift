@@ -3865,6 +3865,27 @@ struct MacroTests {
         )
     }
 
+    @Test("rewrites AnyFileReference to AnySyncFileReference")
+    func rewritesAnyFileReference() {
+        MacroTests.expectExpansion(
+            """
+            @FileReference()
+            func foo(file: some FileReference) async throws -> AnyFileReference {
+                return AnyFileReference(file)
+            }
+            """,
+            expandedSource: """
+            func foo(file: some FileReference) async throws -> AnyFileReference {
+                return AnyFileReference(file)
+            }
+            
+            func foo(file: some SyncFileReference) throws -> AnySyncFileReference {
+                return AnySyncFileReference(file)
+            }
+            """
+        )
+    }
+
     @Test
     func failsWhenAttachedToNonFunctionOrInitializer() {
         MacroTests.expectError(
