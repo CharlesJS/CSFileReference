@@ -202,6 +202,10 @@ public struct FileReferenceMacro: PeerMacro {
         var syncFunc = function.with(\.body, anyRewriter.visit(syncBody))
             .with(\.signature, anyRewriter.visit(function.signature))
 
+        if let whereClause = syncFunc.genericWhereClause {
+            syncFunc.genericWhereClause = anyRewriter.visit(whereClause)
+        }
+        
         syncFunc.signature.effectSpecifiers?.asyncSpecifier = nil
 
         for index in syncFunc.signature.parameterClause.parameters.indices {

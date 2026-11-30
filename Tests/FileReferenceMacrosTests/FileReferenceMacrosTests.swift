@@ -3884,6 +3884,31 @@ struct MacroTests {
             }
             """
         )
+        
+        MacroTests.expectExpansion(
+            """
+            struct Parent<F: FileReference> {
+                let file: F
+            
+                @FileReference()
+                init(file: some FileReference) async throws where F == AnyFileReference {
+                    self.file = AnyFileReference(file)
+                }
+            }
+            """,
+            expandedSource: """
+            struct Parent<F: FileReference> {
+                let file: F
+                init(file: some FileReference) async throws where F == AnyFileReference {
+                    self.file = AnyFileReference(file)
+                }
+            
+                init(file: some SyncFileReference) throws where F == AnySyncFileReference {
+                    self.file = AnySyncFileReference(file)
+                }
+            }
+            """
+        )
     }
 
     @Test
