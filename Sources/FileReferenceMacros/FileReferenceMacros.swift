@@ -65,6 +65,24 @@ private final class AsyncToSync: SyntaxRewriter {
     }
 }
 
+private final class RewriteAnyFileReference: SyntaxRewriter {
+    override func visit(_ type: IdentifierTypeSyntax) -> TypeSyntax {
+        if type.name.text == "AnyFileReference" {
+            return TypeSyntax(type.with(\.name, .identifier("AnySyncFileReference")))
+        }
+
+        return TypeSyntax(type)
+    }
+
+    override func visit(_ decl: DeclReferenceExprSyntax) -> ExprSyntax {
+        if decl.baseName.text == "AnyFileReference" {
+            return ExprSyntax(decl.with(\.baseName, .identifier("AnySyncFileReference")))
+        }
+
+        return ExprSyntax(decl)
+    }
+}
+
 private final class FunctionMapper: SyntaxRewriter {
     private static let mapping = ["getData" : "syncGetData", "getBytes": "syncGetBytes"]
     var performedMapping = false
@@ -180,7 +198,9 @@ public struct FileReferenceMacro: PeerMacro {
             return nil
         }
 
-        var syncFunc = function.with(\.body, syncBody)
+        let anyRewriter = RewriteAnyFileReference()
+        var syncFunc = function.with(\.body, anyRewriter.visit(syncBody))
+            .with(\.signature, anyRewriter.visit(function.signature))
 
         syncFunc.signature.effectSpecifiers?.asyncSpecifier = nil
 
