@@ -5,6 +5,12 @@
 //  Created by Charles Srstka on 11/4/26.
 //
 
+#if canImport(SystemPackage)
+import SystemPackage
+#else
+import System
+#endif
+
 public struct AnyFileReference: FileReference {
     private var file: any FileReference
 
@@ -18,6 +24,10 @@ public struct AnyFileReference: FileReference {
 
     public func getBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) async throws -> Int {
         try await self.file.getBytes(buffer, in: range)
+    }
+
+    public func withFileDescriptorAccessIfAvailable<R>(_ closure: (FileDescriptor) throws -> R) rethrows -> R? {
+        try self.file.withFileDescriptorAccessIfAvailable(closure)
     }
 
     public mutating func close() throws { try self.file.close() }
@@ -36,6 +46,10 @@ public struct AnySyncFileReference: SyncFileReference {
 
     public func syncGetBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) throws -> Int {
         try self.file.syncGetBytes(buffer, in: range)
+    }
+
+    public func withFileDescriptorAccessIfAvailable<R>(_ closure: (FileDescriptor) throws -> R) rethrows -> R? {
+        try self.file.withFileDescriptorAccessIfAvailable(closure)
     }
 
     public mutating func close() throws { try self.file.close() }

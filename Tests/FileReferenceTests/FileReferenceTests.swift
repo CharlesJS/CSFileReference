@@ -303,12 +303,78 @@ let fixtures = [
         let file = try FileDescriptor.open(fixtureURL.path, .readOnly)
         defer { try? file.close() }
 
-        try SystemFileReference(fileDescriptor: file, closeWhenDone: false).withRawDescriptorAccess { fd in
+        let sysFile = try SystemFileReference(fileDescriptor: file, closeWhenDone: false)
+        let rawFile = try RawPOSIXFileReference(fileDescriptor: file.rawValue, closeWhenDone: false)
+        let dataFile = try RawDataFileReference(data: "Foo".data(using: .utf8)!)
+
+        sysFile.withFileDescriptorAccess { fd in
             #expect(fd == file)
         }
 
-        try RawPOSIXFileReference(fileDescriptor: file.rawValue, closeWhenDone: false).withRawDescriptorAccess { fd in
+        rawFile.withRawDescriptorAccess { fd in
             #expect(fd == file.rawValue)
+        }
+
+        await confirmation(expectedCount: 8) { confirm in
+            (sysFile as any FileReference).withFileDescriptorAccessIfAvailable {
+                confirm()
+                #expect($0 == file)
+            }
+
+            (sysFile as any SyncFileReference).withFileDescriptorAccessIfAvailable {
+                confirm()
+                #expect($0 == file)
+            }
+
+            AnyFileReference(sysFile).withFileDescriptorAccessIfAvailable {
+                confirm()
+                #expect($0 == file)
+            }
+
+            AnySyncFileReference(sysFile).withFileDescriptorAccessIfAvailable {
+                confirm()
+                #expect($0 == file)
+            }
+
+            (rawFile as any FileReference).withFileDescriptorAccessIfAvailable {
+                confirm()
+                #expect($0 == file)
+            }
+
+            (rawFile as any SyncFileReference).withFileDescriptorAccessIfAvailable {
+                confirm()
+                #expect($0 == file)
+            }
+
+            AnyFileReference(rawFile).withFileDescriptorAccessIfAvailable {
+                confirm()
+                #expect($0 == file)
+            }
+
+            AnySyncFileReference(rawFile).withFileDescriptorAccessIfAvailable {
+                confirm()
+                #expect($0 == file)
+            }
+
+            #expect(dataFile.withFileDescriptorAccessIfAvailable { _ in
+                Issue.record("This shouldn't be called")
+            } == nil)
+
+            #expect((dataFile as any FileReference).withFileDescriptorAccessIfAvailable { _ in
+                Issue.record("This shouldn't be called")
+            } == nil)
+
+            #expect((dataFile as any SyncFileReference).withFileDescriptorAccessIfAvailable { _ in
+                Issue.record("This shouldn't be called")
+            } == nil)
+
+            #expect(AnyFileReference(dataFile).withFileDescriptorAccessIfAvailable { _ in
+                Issue.record("This shouldn't be called")
+            } == nil)
+
+            #expect(AnySyncFileReference(dataFile).withFileDescriptorAccessIfAvailable { _ in
+                Issue.record("This shouldn't be called")
+            } == nil)
         }
     }
 
