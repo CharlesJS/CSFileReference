@@ -1,3 +1,9 @@
+#if canImport(SystemPackage)
+import SystemPackage
+#else
+import System
+#endif
+
 public protocol FileReference: Sendable {
     associatedtype SliceType: FileReference = FileReferenceSlice<Self>
 
@@ -8,6 +14,8 @@ public protocol FileReference: Sendable {
     func getAsyncBytes(in range: Range<UInt64>) throws -> AsyncBytes<Self>
 
     func getSlice(in range: Range<UInt64>) -> SliceType
+
+    func withFileDescriptorAccessIfAvailable<R>(_ closure: (FileDescriptor) throws -> R) rethrows -> R?
 
     mutating func close() throws
 }
@@ -30,6 +38,8 @@ public extension FileReference {
     func getAsyncBytes(in range: Range<UInt64>) throws -> AsyncBytes<Self> {
         try AsyncBytes(self, range: range)
     }
+
+    func withFileDescriptorAccessIfAvailable<R>(_ closure: (FileDescriptor) throws -> R) rethrows -> R? { nil }
 }
 
 public extension FileReference where SliceType == FileReferenceSlice<Self> {

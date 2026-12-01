@@ -83,9 +83,13 @@ public final class SystemFileReference: SyncFileReference {
         }
     }
 
-    public func withRawDescriptorAccess<R>(_ closure: (FileDescriptor) throws -> R) rethrows -> R {
+    public func withFileDescriptorAccess<R>(_ closure: (FileDescriptor) throws -> R) rethrows -> R {
         try self.mutex.withLock {
             try closure($0.fd)
         }
+    }
+
+    public func withFileDescriptorAccessIfAvailable<R>(_ closure: (FileDescriptor) throws -> R) rethrows -> R? {
+        try self.withFileDescriptorAccess(closure)
     }
 }

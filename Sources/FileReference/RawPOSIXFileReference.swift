@@ -18,6 +18,12 @@ private let sysClose = Glibc.close
 #if canImport(Darwin) || canImport(Glibc)
 import CSErrors
 
+#if canImport(SystemPackage)
+import SystemPackage
+#else
+import System
+#endif
+
 public final class RawPOSIXFileReference: SyncFileReference {
     private let mutex: Mutex<(fd: Int32, isClosed: Bool)>
     private let closeWhenDone: Bool
@@ -67,6 +73,12 @@ public final class RawPOSIXFileReference: SyncFileReference {
     public func withRawDescriptorAccess<R>(_ closure: (Int32) throws -> R) rethrows -> R {
         try self.mutex.withLock {
             try closure($0.fd)
+        }
+    }
+
+    public func withFileDescriptorAccessIfAvailable<R>(_ closure: (FileDescriptor) throws -> R) rethrows -> R? {
+        try self.withRawDescriptorAccess {
+            try closure(FileDescriptor(rawValue: $0))
         }
     }
 }
