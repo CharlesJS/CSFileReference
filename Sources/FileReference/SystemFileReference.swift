@@ -65,7 +65,7 @@ public final class SystemFileReference: SyncFileReference {
         }
     }
 
-    public func syncGetBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) throws -> Int {
+    public func getBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) throws -> Int {
         return try self.mutex.withLock {
             if $0.isClosed { throw FileReferenceError.closed }
 

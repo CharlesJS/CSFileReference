@@ -6,30 +6,34 @@
 //
 
 public protocol SyncFileReference: FileReference {
-    func syncGetData(in range: Range<UInt64>) throws -> SyncBytes
-    func syncGetBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) throws -> Int
+    func getData(in range: Range<UInt64>) throws -> SyncBytes
+    func getBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) throws -> Int
 }
 
 public extension SyncFileReference {
     func getBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) async throws -> Int {
-        try self.syncGetBytes(buffer, in: range)
+        try {
+            try self.getBytes(buffer, in: range)
+        }()
     }
 
     func getData(in range: Range<UInt64>) async throws -> SyncBytes {
-        try self.syncGetData(in: range)
+        try {
+            try self.getData(in: range)
+        }()
     }
 
     func getSlice(in range: Range<UInt64>) -> SyncFileReferenceSlice<Self> {
         SyncFileReferenceSlice(parent: self, range: range, isClosed: false)
     }
 
-    func syncGetData(at offset: some BinaryInteger, length: some BinaryInteger) throws -> SyncBytes {
-        try self.syncGetData(in: UInt64(offset)..<(UInt64(offset) + UInt64(length)))
+    func getData(at offset: some BinaryInteger, length: some BinaryInteger) throws -> SyncBytes {
+        try self.getData(in: UInt64(offset)..<(UInt64(offset) + UInt64(length)))
     }
 
-    func syncGetData(in range: Range<UInt64>) throws -> SyncBytes {
+    func getData(in range: Range<UInt64>) throws -> SyncBytes {
         try SyncBytes(capacity: range.count) {
-            try self.syncGetBytes($0, in: range)
+            try self.getBytes($0, in: range)
         }
     }
 }

@@ -41,19 +41,17 @@ private final class WhitespaceStripper: SyntaxRewriter {
 
 private final class AsyncToSync: SyntaxRewriter {
     private final class FunctionMapper: SyntaxRewriter {
-        private static let mapping = ["getData" : "syncGetData", "getBytes": "syncGetBytes"]
+        private static let knownMethods: Set<String> = ["getData", "getBytes"]
         private(set) var performedMapping = false
 
         override func visit(_ decl: DeclReferenceExprSyntax) -> ExprSyntax {
-            if let mapped = Self.mapping[decl.baseName.text] {
+            if Self.knownMethods.contains(decl.baseName.text) {
                 self.performedMapping = true
-                return ExprSyntax(decl.with(\.baseName, .identifier(mapped)))
             }
 
             return ExprSyntax(decl)
         }
     }
-
 
     private let forceSync: Bool
     private(set) var cannotConvert = false

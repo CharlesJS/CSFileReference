@@ -134,8 +134,8 @@ func testMacro(fixture: MacroTestFixture) async throws {
         defer { try? ref.close() }
 
         #expect(ref.size == 12475)
-        try #expect(String(bytes: ref.syncGetData(in: 0..<20), encoding: .utf8) == "CHAPTER 1. Loomings.")
-        try #expect(String(bytes: ref.syncGetData(in: 0xd9d..<0xdb3), encoding: .utf8) == "But here is an artist.")
+        try #expect(String(bytes: ref.getData(in: 0..<20), encoding: .utf8) == "CHAPTER 1. Loomings.")
+        try #expect(String(bytes: ref.getData(in: 0xd9d..<0xdb3), encoding: .utf8) == "But here is an artist.")
     }
 }
 

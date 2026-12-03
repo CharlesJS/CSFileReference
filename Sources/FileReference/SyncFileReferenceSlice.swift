@@ -12,10 +12,10 @@ public struct SyncFileReferenceSlice<Parent: SyncFileReference>: SyncFileReferen
 
     public var size: UInt64 { self.range.upperBound - self.range.lowerBound }
 
-    public func syncGetBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) throws -> Int {
+    public func getBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) throws -> Int {
         guard !self.isClosed else { throw FileReferenceError.closed }
 
-        return try self.parent.syncGetBytes(buffer, in: self.getSliceRange(for: range))
+        return try self.parent.getBytes(buffer, in: self.getSliceRange(for: range))
     }
 
     public func getSlice(in range: Range<UInt64>) -> SyncFileReferenceSlice<Parent> {
