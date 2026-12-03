@@ -305,7 +305,7 @@ let fixtures = [
 
         let sysFile = try SystemFileReference(fileDescriptor: file, closeWhenDone: false)
         let rawFile = try RawPOSIXFileReference(fileDescriptor: file.rawValue, closeWhenDone: false)
-        let dataFile = try RawDataFileReference(data: "Foo".data(using: .utf8)!)
+        let dataFile = RawDataFileReference(data: "Foo".data(using: .utf8)!)
 
         sysFile.withFileDescriptorAccess { fd in
             #expect(fd == file)

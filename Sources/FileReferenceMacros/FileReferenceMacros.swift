@@ -7,6 +7,7 @@
 
 #if Macros
 
+import SwiftOperators
 import SwiftSyntax
 import SwiftSyntaxMacros
 
@@ -39,6 +40,21 @@ private final class WhitespaceStripper: SyntaxRewriter {
 }
 
 private final class AsyncToSync: SyntaxRewriter {
+    private final class FunctionMapper: SyntaxRewriter {
+        private static let mapping = ["getData" : "syncGetData", "getBytes": "syncGetBytes"]
+        private(set) var performedMapping = false
+
+        override func visit(_ decl: DeclReferenceExprSyntax) -> ExprSyntax {
+            if let mapped = Self.mapping[decl.baseName.text] {
+                self.performedMapping = true
+                return ExprSyntax(decl.with(\.baseName, .identifier(mapped)))
+            }
+
+            return ExprSyntax(decl)
+        }
+    }
+
+
     private let forceSync: Bool
     private(set) var cannotConvert = false
 
@@ -48,20 +64,27 @@ private final class AsyncToSync: SyntaxRewriter {
     }
 
     override func visit(_ awaitSyntax: AwaitExprSyntax) -> ExprSyntax {
-        if let function = awaitSyntax.expression.as(FunctionCallExprSyntax.self) {
-            let mapper = FunctionMapper()
-            let mapped = mapper.visit(function)
+        let mapper = FunctionMapper()
+        let mapped = mapper.visit(awaitSyntax.expression)
 
-            if mapper.performedMapping {
-                return ExprSyntax(self.visit(mapped))
-            } else if self.forceSync {
-                return ExprSyntax(self.visit(function))
-            } else {
-                self.cannotConvert = true
-            }
+        if mapper.performedMapping {
+            return ExprSyntax(self.visit(mapped))
         }
 
+        if self.forceSync {
+            return ExprSyntax(self.visit(awaitSyntax.expression))
+        }
+
+        self.cannotConvert = true
         return ExprSyntax(awaitSyntax)
+    }
+
+    override func visit(_ sequence: SequenceExprSyntax) -> ExprSyntax {
+        guard let folded = try? OperatorTable.standardOperators.foldAll(sequence).as(ExprSyntax.self) else {
+            return ExprSyntax(sequence)
+        }
+
+        return self.visit(folded)
     }
 }
 
@@ -77,20 +100,6 @@ private final class RewriteAnyFileReference: SyntaxRewriter {
     override func visit(_ decl: DeclReferenceExprSyntax) -> ExprSyntax {
         if decl.baseName.text == "AnyFileReference" {
             return ExprSyntax(decl.with(\.baseName, .identifier("AnySyncFileReference")))
-        }
-
-        return ExprSyntax(decl)
-    }
-}
-
-private final class FunctionMapper: SyntaxRewriter {
-    private static let mapping = ["getData" : "syncGetData", "getBytes": "syncGetBytes"]
-    var performedMapping = false
-
-    override func visit(_ decl: DeclReferenceExprSyntax) -> ExprSyntax {
-        if let mapped = Self.mapping[decl.baseName.text] {
-            self.performedMapping = true
-            return ExprSyntax(decl.with(\.baseName, .identifier(mapped)))
         }
 
         return ExprSyntax(decl)
