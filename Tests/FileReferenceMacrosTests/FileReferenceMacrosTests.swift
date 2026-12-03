@@ -3911,6 +3911,45 @@ struct MacroTests {
         )
     }
 
+    @Test("Remove awaits from sync version even if they don't directly touch the function they apply to")
+    func removesDistantAwait() {
+        MacroTests.expectExpansion(
+            """
+            @FileReference()
+            func foo(file: some FileReference, prefix: [UInt8]) async throws -> [UInt8] {
+                try await prefix + file.getData(in: 0..<10)
+            }
+            """,
+            expandedSource: """
+            func foo(file: some FileReference, prefix: [UInt8]) async throws -> [UInt8] {
+                try await prefix + file.getData(in: 0..<10)
+            }
+
+            func foo(file: some SyncFileReference, prefix: [UInt8]) throws -> [UInt8] {
+                try prefix + file.syncGetData(in: 0 ..< 10)
+            }
+            """
+        )
+
+        MacroTests.expectExpansion(
+            """
+            @FileReference(forceSync: true)
+            func foo(file: some FileReference, prefix: [UInt8]) async throws -> [UInt8] {
+                try await prefix + someOtherFunction()
+            }
+            """,
+            expandedSource: """
+            func foo(file: some FileReference, prefix: [UInt8]) async throws -> [UInt8] {
+                try await prefix + someOtherFunction()
+            }
+            
+            func foo(file: some SyncFileReference, prefix: [UInt8]) throws -> [UInt8] {
+                try prefix + someOtherFunction()
+            }
+            """
+        )
+    }
+
     @Test
     func failsWhenAttachedToNonFunctionOrInitializer() {
         MacroTests.expectError(
