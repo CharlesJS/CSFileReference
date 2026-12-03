@@ -42,10 +42,10 @@ public struct AnySyncFileReference: SyncFileReference {
 
     public var size: UInt64 { self.file.size }
 
-    public func syncGetData(in range: Range<UInt64>) throws -> SyncBytes { try self.file.syncGetData(in: range) }
+    public func getData(in range: Range<UInt64>) throws -> SyncBytes { try self.file.getData(in: range) }
 
-    public func syncGetBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) throws -> Int {
-        try self.file.syncGetBytes(buffer, in: range)
+    public func getBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) throws -> Int {
+        try self.file.getBytes(buffer, in: range)
     }
 
     public func withFileDescriptorAccessIfAvailable<R>(_ closure: (FileDescriptor) throws -> R) rethrows -> R? {

@@ -3248,7 +3248,7 @@ struct MacroTests {
             }
 
             func doSomething(file: some SyncFileReference) throws -> some Collection<UInt8> {
-                try file.syncGetData(in: 0 ..< 10)
+                try file.getData(in: 0 ..< 10)
             }
 
             func doSomething(path: FilePath) throws -> some Collection<UInt8> {
@@ -3270,7 +3270,7 @@ struct MacroTests {
             }
             
             func doSomething(file: some SyncFileReference) throws -> some Collection<UInt8> {
-                try file.syncGetData(at: 10, length: 100)
+                try file.getData(at: 10, length: 100)
             }
             
             func doSomething(path: FilePath) throws -> some Collection<UInt8> {
@@ -3306,7 +3306,7 @@ struct MacroTests {
                 defer {
                     buf.deallocate()
                 }
-                let count = try file.syncGetBytes(buf, in: 0 ..< 100)
+                let count = try file.getBytes(buf, in: 0 ..< 100)
                 return buf.prefix(count).withMemoryRebound(to: UInt8.self) {
                     Array($0)
                 }
@@ -3506,7 +3506,7 @@ struct MacroTests {
 
                     func foo(ref: some SyncFileReference) {
                         do {
-                            let data = try ref.syncGetData(in: 0 ..< 10)
+                            let data = try ref.getData(in: 0 ..< 10)
                             print("Read \\(data.count) bytes")
                         } catch {
                             print("An error occurred")
@@ -3553,7 +3553,7 @@ struct MacroTests {
 
                     func foo(ref: some SyncFileReference) -> Int {
                         do {
-                            let data = try ref.syncGetData(in: 0 ..< 10)
+                            let data = try ref.getData(in: 0 ..< 10)
                             return data.count
                         } catch {
                             return 0
@@ -3601,7 +3601,7 @@ struct MacroTests {
 
                     func foo(ref: some SyncFileReference) -> String {
                         do {
-                            let data = try ref.syncGetData(in: 0 ..< 10)
+                            let data = try ref.getData(in: 0 ..< 10)
                             return String(decoding: data, as: UTF8.self)
                         } catch {
                             return "Couldn't get data"
@@ -3654,7 +3654,7 @@ struct MacroTests {
                     @FileReference(.filePath("path"), .rawData("data"))
                     func foo(ref: some SyncFileReference) {
                         do {
-                            let data = try ref.syncGetData(in: 0..<10)
+                            let data = try ref.getData(in: 0..<10)
                             print("Read \\(data.count) bytes")
                         } catch {
                             print("An error occurred")
@@ -3664,7 +3664,7 @@ struct MacroTests {
                     expandedSource: """
                     func foo(ref: some SyncFileReference) {
                         do {
-                            let data = try ref.syncGetData(in: 0..<10)
+                            let data = try ref.getData(in: 0..<10)
                             print("Read \\(data.count) bytes")
                         } catch {
                             print("An error occurred")
@@ -3692,7 +3692,7 @@ struct MacroTests {
                     @FileReference(.filePath("path"), .rawData("data"), defaultReturn: 0)
                     func foo(ref: some SyncFileReference) -> Int {
                         do {
-                            let data = try ref.syncGetData(in: 0..<10)
+                            let data = try ref.getData(in: 0..<10)
                             return data.count
                         } catch {
                             return 0
@@ -3702,7 +3702,7 @@ struct MacroTests {
                     expandedSource: """
                     func foo(ref: some SyncFileReference) -> Int {
                         do {
-                            let data = try ref.syncGetData(in: 0..<10)
+                            let data = try ref.getData(in: 0..<10)
                             return data.count
                         } catch {
                             return 0
@@ -3773,7 +3773,7 @@ struct MacroTests {
                     @FileReference(.filePath("path"), .rawData("data"))
                     func foo(ref: some SyncFileReference) -> Int {
                         do {
-                            let data = try ref.syncGetData(in: 0..<10)
+                            let data = try ref.getData(in: 0..<10)
                             return data.count
                         } catch {
                             return 0
@@ -3801,7 +3801,7 @@ struct MacroTests {
             }
             
             private static func isSomeFileType(file: some SyncFileReference) throws -> Bool {
-                try file.syncGetData(in: 0 ..< 4).elementsEqual(magic)
+                try file.getData(in: 0 ..< 4).elementsEqual(magic)
             }
             """
         )
@@ -3831,7 +3831,7 @@ struct MacroTests {
 
             private static func foo(file: some SyncFileReference) throws -> UInt64 {
                 let data = try {
-                    try file.syncGetData(in: 0 ..< 10)
+                    try file.getData(in: 0 ..< 10)
                 }()
                 return data.size
             }
@@ -3926,7 +3926,7 @@ struct MacroTests {
             }
 
             func foo(file: some SyncFileReference, prefix: [UInt8]) throws -> [UInt8] {
-                try prefix + file.syncGetData(in: 0 ..< 10)
+                try prefix + file.getData(in: 0 ..< 10)
             }
             """
         )

@@ -15,7 +15,7 @@ public struct RawDataFileReference: SyncFileReference {
 
     public var size: UInt64 { UInt64(self.data.count) }
 
-    public func syncGetBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) throws -> Int {
+    public func getBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) throws -> Int {
         if self.isClosed { throw FileReferenceError.closed }
 
         let lowerBound = max(self.data.startIndex, self.data.index(self.data.startIndex, offsetBy: Int(range.lowerBound)))
