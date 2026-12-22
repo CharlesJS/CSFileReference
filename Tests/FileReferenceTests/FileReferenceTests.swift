@@ -59,7 +59,7 @@ let paddingCount = 512 - ((fixtureData.count + 100) % 512)
 let paddedData = Data(count: 100) + fixtureData + Data(count: paddingCount)
 let paddedRange = 100..<UInt64(fixtureData.count + 100)
 let paddedURL: URL = try! {
-    let url = FileManager.default.temporaryDirectory.appending(path: "com.charlessoft.CSFileReference.PaddedData")
+    let url = FileManager.default.temporaryDirectory.appending(path: "com.charlessoft.CSFileReference.PaddedData.img")
     try paddedData.write(to: url)
     return url
 }()
