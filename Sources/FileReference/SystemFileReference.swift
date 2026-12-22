@@ -111,7 +111,11 @@ public final class SystemFileReference: SyncFileReference {
 
     deinit {
         if self.closeWhenDone {
-            self.mutex.withLock { try? $0.fd.close() }
+            self.mutex.withLock {
+                if !$0.isClosed {
+                    try? $0.fd.close()
+                }
+            }
         }
     }
 
@@ -128,8 +132,10 @@ public final class SystemFileReference: SyncFileReference {
 
     public func close() throws {
         try self.mutex.withLock {
+            if $0.isClosed { return }
+            defer { $0.isClosed = true }
+
             try $0.fd.close()
-            $0.isClosed = true
         }
     }
 
