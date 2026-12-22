@@ -12,6 +12,12 @@ public struct SyncFileReferenceSlice<Parent: SyncFileReference>: SyncFileReferen
 
     public var size: UInt64 { self.range.upperBound - self.range.lowerBound }
 
+    internal init(parent: Parent, range: Range<UInt64>, isClosed: Bool) {
+        self.parent = parent
+        self.range = range.clamped(to: 0..<parent.size)
+        self.isClosed = isClosed
+    }
+
     public func getBytes(_ buffer: UnsafeMutableRawBufferPointer, in range: Range<UInt64>) throws -> Int {
         guard !self.isClosed else { throw FileReferenceError.closed }
 

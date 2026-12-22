@@ -5,12 +5,13 @@
 //  Created by Charles Srstka on 11/28/24.
 //
 
+import CSErrors
 import SyncPolyfill
 
-#if canImport(SystemPackage)
-import SystemPackage
-#else
-import System
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
 #endif
 
 #if Foundation
@@ -19,6 +20,12 @@ import FoundationEssentials
 #else
 import Foundation
 #endif
+#endif
+
+#if canImport(SystemPackage)
+import SystemPackage
+#else
+import System
 #endif
 
 public final class SystemFileReference: SyncFileReference {
@@ -34,10 +41,53 @@ public final class SystemFileReference: SyncFileReference {
         self.mutex = Mutex((fd: fileDescriptor, isClosed: false))
         self.closeWhenDone = closeWhenDone
 
-        let oldOffset = try fileDescriptor.seek(offset: 0, from: .current)
-        defer { _ = try? fileDescriptor.seek(offset: oldOffset, from: .start) }
+        self.size = try Self.getSize(fileDescriptor: fileDescriptor)
+    }
 
-        self.size = try UInt64(fileDescriptor.seek(offset: 0, from: .end))
+    private static func getSize(fileDescriptor: FileDescriptor) throws -> UInt64 {
+        let (size, isDevice) = try {
+            // There is apparently no macro to select on SDK version, but DiskImageKit is 27+ only, so
+            // use it as a stand-in for the SDK being 27 or later.
+            // TODO: Eventually remove the legacy path here
+#if !canImport(Darwin) || canImport(DiskImageKit)
+            if #available(anyAppleOS 27.0, *) {
+                let stat = try fileDescriptor.stat()
+
+                return (Int64(stat.size), [.blockSpecial, .characterSpecial].contains(stat.mode.type))
+            }
+#endif
+
+            let stat = try callPOSIXFunction(expect: .zero) { fstat(fileDescriptor.rawValue, $0) }
+
+            return (Int64(stat.st_size), [S_IFBLK, S_IFCHR].contains { $0 & stat.st_mode != 0 })
+        }()
+
+        if isDevice {
+#if canImport(Darwin)
+            do {
+                let blockSize: UInt32 = try callPOSIXFunction(expect: .nonNegative) {
+                    ioctl(fileDescriptor.rawValue, 0x40046418, $0)
+                }
+
+                let blockCount: UInt64 = try callPOSIXFunction(expect: .nonNegative) {
+                       ioctl(fileDescriptor.rawValue, 0x40086419, $0)
+                }
+
+                return UInt64(blockSize) * blockCount
+            } catch {}
+#else
+            let oldOffset = try fileDescriptor.seek(offset: 0, from: .current)
+            defer { _ = try? fileDescriptor.seek(offset: oldOffset, from: .start) }
+
+            let offset = try fileDescriptor.seek(offset: 0, from: .end)
+            guard offset >= 0 else { throw Errno.outOfRange }
+
+            return UInt64(offset)
+#endif
+        }
+
+        guard size >= 0 else { throw Errno.outOfRange }
+        return UInt64(size)
     }
 
 #if Foundation

@@ -5,6 +5,7 @@
 //  Created by Charles Srstka on 12/3/24.
 //
 
+import DiskImageHelper
 import Testing
 
 // It seems FoundationEssentials doesn't include `Bundle`
@@ -20,15 +21,42 @@ import System
 
 struct Fixture: CustomTestStringConvertible, Identifiable, Sendable {
     let name: String
-    let constructor: @Sendable () async throws -> any FileReference
+    private let constructor: @Sendable () async throws -> (any FileReference, () async -> Void)
 
     var testDescription: String { self.name }
     var id: String { self.name }
+
+    func withFileReference(_ closure: (inout any FileReference) async throws -> Void) async throws {
+        var (ref, destructor) = try await self.constructor()
+        defer { await destructor() }
+
+        try await closure(&ref)
+    }
+
+    init(name: String, constructor: @escaping @Sendable () async throws -> any FileReference) {
+        self.name = name
+        self.constructor = {
+            var ref = try await constructor()
+
+            return (ref, {
+                try? ref.close()
+            })
+        }
+    }
+
+    init(
+        name: String,
+        constructor: @escaping @Sendable () async throws -> (any FileReference, () async -> Void)
+    ) {
+        self.name = name
+        self.constructor = constructor
+    }
 }
 
 let fixtureURL = Bundle.module.url(forResource: "moby-ch1", withExtension: "txt", subdirectory: "Fixtures")!
 let fixtureData = try! Data(contentsOf: fixtureURL)
-let paddedData = Data(count: 100) + fixtureData + Data(count: 100)
+let paddingCount = 512 - ((fixtureData.count + 100) % 512)
+let paddedData = Data(count: 100) + fixtureData + Data(count: paddingCount)
 let paddedRange = 100..<UInt64(fixtureData.count + 100)
 let paddedURL: URL = try! {
     let url = FileManager.default.temporaryDirectory.appending(path: "com.charlessoft.CSFileReference.PaddedData")
@@ -71,49 +99,63 @@ let fixtures = [
     Fixture(name: "System File") { try SystemFileReference(path: FilePath(fixtureURL.path)) },
     Fixture(name: "Raw Data Slice") { RawDataFileReference(data: paddedData).getSlice(in: paddedRange) },
     Fixture(name: "POSIX File Slice") { try RawPOSIXFileReference(path: paddedURL.path).getSlice(in: paddedRange) },
-    Fixture(name: "System File Slice") { try SystemFileReference(path: FilePath(paddedURL.path)).getSlice(in: paddedRange) }
+    Fixture(name: "System File Slice") { try SystemFileReference(path: FilePath(paddedURL.path)).getSlice(in: paddedRange) },
+    Fixture(name: "Raw Device") {
+        let (_, _, devEntry) = try DiskImageHelper.shared.attachImage(url: paddedURL, mount: false, readOnly: true)
+        let ref = try SystemFileReference(path: FilePath(devEntry.path))
+        return (ref.getSlice(in: paddedRange), {
+            try? ref.close()
+            try? DiskImageHelper.shared.detachImage(devEntry: devEntry)
+        })
+    }
 ] + foundationFixtures + networkingFixtures
 
 @Suite(.serialized) struct FileReferenceTests {
+    @Test(.serialized, arguments: fixtures) func testSize(fixture: Fixture) async throws {
+        try await fixture.withFileReference { ref in
+            #expect(ref.size == fixtureData.count)
+        }
+    }
+
     @Test(.serialized, arguments: fixtures) func testGetData(fixture: Fixture) async throws {
-        let fileRef = try await fixture.constructor()
+        try await fixture.withFileReference { fileRef in
+            // read entire file
+            try await #expect(Data(fileRef.getData(in: 0..<fileRef.size)) == fixtureData)
+            try await #expect(Data(fileRef.getData(at: 0, length: fileRef.size)) == fixtureData)
 
-        // read entire file
-        #expect(try await Data(fileRef.getData(in: 0..<fileRef.size)) == fixtureData)
-        #expect(try await Data(fileRef.getData(at: 0, length: fileRef.size)) == fixtureData)
+            // read arbitrary ranges
+            try await #expect(String(bytes: fileRef.getData(in: 0x18..<0x28), encoding: .utf8) == "Call me Ishmael.")
+            try await #expect(String(bytes: fileRef.getData(at: 0x18, length: 0x10), encoding: .utf8) == "Call me Ishmael.")
 
-        // read arbitrary ranges
-        #expect(try await String(bytes: fileRef.getData(in: 0x18..<0x28), encoding: .utf8) == "Call me Ishmael.")
-        #expect(try await String(bytes: fileRef.getData(at: 0x18, length: 0x10), encoding: .utf8) == "Call me Ishmael.")
+            try await #expect(String(bytes: fileRef.getData(in: 0x1bf6..<0x1c08), encoding: .utf8) == "like a grasshopper")
+            try await #expect(String(bytes: fileRef.getData(at: 0x1bf6, length: 0x12), encoding: .utf8) == "like a grasshopper")
 
-        #expect(try await String(bytes: fileRef.getData(in: 0x1bf6..<0x1c08), encoding: .utf8) == "like a grasshopper")
-        #expect(try await String(bytes: fileRef.getData(at: 0x1bf6, length: 0x12), encoding: .utf8) == "like a grasshopper")
+            try await #expect(String(bytes: fileRef.getData(in: 0x612..<0x620), encoding: .utf8) == "Circumambulate")
+            try await #expect(String(bytes: fileRef.getData(at: 0x612, length: 0xe), encoding: .utf8) == "Circumambulate")
 
-        #expect(try await String(bytes: fileRef.getData(in: 0x612..<0x620), encoding: .utf8) == "Circumambulate")
-        #expect(try await String(bytes: fileRef.getData(at: 0x612, length: 0xe), encoding: .utf8) == "Circumambulate")
-
-        // out of bounds reads should get trimmed
-        #expect(try await Data(fileRef.getData(in: (fileRef.size - 1024)..<(fileRef.size + 100))) == fixtureData.suffix(1024))
-        #expect(try await Data(fileRef.getData(at: fileRef.size - 1024, length: 1124)) == fixtureData.suffix(1024))
+            // out of bounds reads should get trimmed
+            try await #expect(Data(fileRef.getData(in: (fileRef.size - 1024)..<(fileRef.size + 100))) == fixtureData.suffix(1024))
+            try await #expect(Data(fileRef.getData(at: fileRef.size - 1024, length: 1124)) == fixtureData.suffix(1024))
+        }
     }
 
     @Test(.serialized, arguments: fixtures) func testGetBytes(fixture: Fixture) async throws {
-        let fileRef = try await fixture.constructor()
+        try await fixture.withFileReference { fileRef in
+            // read entire file
+            try await #expect(readBytes(fileRef, 0..<fileRef.size) == fixtureData)
 
-        // read entire file
-        #expect(try await readBytes(fileRef, 0..<fileRef.size) == fixtureData)
+            // read arbitrary ranges
+            try await #expect(String(data: readBytes(fileRef, 0x18..<0x28), encoding: .utf8) == "Call me Ishmael.")
+            try await #expect(String(data: readBytes(fileRef, 0x1bf6..<0x1c08), encoding: .utf8) == "like a grasshopper")
+            try await #expect(String(data: readBytes(fileRef, 0x612..<0x620), encoding: .utf8) == "Circumambulate")
 
-        // read arbitrary ranges
-        #expect(try await String(data: readBytes(fileRef, 0x18..<0x28), encoding: .utf8) == "Call me Ishmael.")
-        #expect(try await String(data: readBytes(fileRef, 0x1bf6..<0x1c08), encoding: .utf8) == "like a grasshopper")
-        #expect(try await String(data: readBytes(fileRef, 0x612..<0x620), encoding: .utf8) == "Circumambulate")
-
-        // out of bounds reads should get trimmed
-        #expect(try await readBytes(fileRef, (fileRef.size - 1024)..<(fileRef.size + 100)) == fixtureData.suffix(1024))
+            // out of bounds reads should get trimmed
+            try await #expect(readBytes(fileRef, (fileRef.size - 1024)..<(fileRef.size + 100)) == fixtureData.suffix(1024))
+        }
     }
 
     @Test(.serialized, arguments: fixtures) func testGetAsyncBytesWithOffsetAndLength(fixture: Fixture) async throws {
-        func unwrap<T: FileReference>(_ fileRef: T) async throws {
+        func unwrap(_ fileRef: some FileReference) async throws {
             func readString(_ offset: some BinaryInteger, _ length: some BinaryInteger) async throws -> String? {
                 try await withBytes(fileRef, offset: offset, length: length) {
                     try await String(bytes: $0.reduce(into: []) { $0.append($1) }, encoding: .utf8)
@@ -150,11 +192,11 @@ let fixtures = [
             } == fixtureData.suffix(1024))
         }
 
-        try await unwrap(try await fixture.constructor())
+        try await fixture.withFileReference { try await unwrap($0) }
     }
 
     @Test(.serialized, arguments: fixtures) func testGetAsyncBytesWithRange(fixture: Fixture) async throws {
-        func unwrap<T: FileReference>(_ fileRef: T) async throws {
+        func unwrap(_ fileRef: some FileReference) async throws {
             func readString(_ range: Range<UInt64>) async throws -> String? {
                 try await withBytes(fileRef, range: range) {
                     try await String(bytes: $0.reduce(into: []) { $0.append($1) }, encoding: .utf8)
@@ -191,11 +233,11 @@ let fixtures = [
             } == fixtureData.suffix(1024))
         }
 
-        try await unwrap(try await fixture.constructor())
+        try await fixture.withFileReference { try await unwrap($0) }
     }
 
     @Test(.serialized, arguments: fixtures) func testAsyncBytesBulkRead(fixture: Fixture) async throws {
-        func unwrap<T: FileReference>(_ fileRef: T) async throws {
+        func unwrap(_ fileRef: some FileReference) async throws {
             // read entire file
             try await withBytes(fileRef, range: 0..<fileRef.size) { bytes in
                 let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: 10240, alignment: 1)
@@ -225,11 +267,11 @@ let fixtures = [
             }
         }
 
-        try await unwrap(try await fixture.constructor())
+        try await fixture.withFileReference { try await unwrap($0) }
     }
 
     @Test(.serialized, arguments: fixtures) func testSlice(fixture: Fixture) async throws {
-        func unwrap<T: FileReference>(_ ref: T) async throws {
+        func unwrap(_ ref: some FileReference) async throws {
             var para = ref.getSlice(in: 1156..<1550)
 
             // read entire slice sync
@@ -270,13 +312,11 @@ let fixtures = [
             }
         }
 
-        let ref = try await fixture.constructor()
-        try await unwrap(ref)
-        _ = ref.self // keep ref from being deallocated before test is done
+        try await fixture.withFileReference { try await unwrap($0) }
     }
 
     @Test(.serialized, arguments: fixtures) func readAfterClose(fixture: Fixture) async throws {
-        func unwrap<T: FileReference>(_ ref: T) async throws {
+        func unwrap(_ ref: some FileReference) async throws {
             var fileRef = ref
             try fileRef.close()
 
@@ -296,7 +336,7 @@ let fixtures = [
             }
         }
 
-        try await unwrap(fixture.constructor())
+        try await fixture.withFileReference { try await unwrap($0) }
     }
 
     @Test func directFileDescriptorAccess() async throws {
