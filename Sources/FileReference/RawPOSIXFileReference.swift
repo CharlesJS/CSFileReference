@@ -47,7 +47,11 @@ public final class RawPOSIXFileReference: SyncFileReference {
 
     deinit {
         if self.closeWhenDone {
-            _ = self.mutex.withLock { sysClose($0.fd) }
+            self.mutex.withLock {
+                if !$0.isClosed {
+                    _ = sysClose($0.fd)
+                }
+            }
         }
     }
 
@@ -65,6 +69,8 @@ public final class RawPOSIXFileReference: SyncFileReference {
 
     public func close() throws {
         self.mutex.withLock {
+            if $0.isClosed { return }
+
             _ = sysClose($0.fd)
             $0.isClosed = true
         }

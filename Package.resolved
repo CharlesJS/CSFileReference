@@ -1,5 +1,5 @@
 {
-  "originHash" : "741fc1575fb5a0b70f282d9a2a8392232246aae9ca46f2c2d3135d303d46061c",
+  "originHash" : "d75b974c7d909b453f934db19670144ab093244f7c689b8104bf56d27ffe9346",
   "pins" : [
     {
       "identity" : "cserrors",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "8c1496b26c6057a562022c8a7de4955326dfd54e",
         "version" : "2.1.1"
+      }
+    },
+    {
+      "identity" : "lzfse-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/CharlesJS/lzfse-swift",
+      "state" : {
+        "revision" : "01e33efe2b7b112f1a31a90d7735452623d5bab7",
+        "version" : "1.0.0"
       }
     },
     {
@@ -20,21 +29,12 @@
       }
     },
     {
-      "identity" : "swift-syntax",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/swiftlang/swift-syntax",
-      "state" : {
-        "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
-        "version" : "604.0.0"
-      }
-    },
-    {
       "identity" : "swift-system",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-system",
       "state" : {
-        "revision" : "7c6ad0fc39d0763e0b699210e4124afd5041c5df",
-        "version" : "1.6.4"
+        "revision" : "869129b7bf4ecc57b97d0193ad29690ca2134750",
+        "version" : "1.8.1"
       }
     },
     {
@@ -44,6 +44,15 @@
       "state" : {
         "revision" : "86d9e74dbdf00b8f946fb127e2d8ba965d8d927d",
         "version" : "0.2.1"
+      }
+    },
+    {
+      "identity" : "test-helpers",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/CharlesJS/test-helpers",
+      "state" : {
+        "revision" : "18d0275e7db6600009c9367ba9e125f9dc489a5a",
+        "version" : "0.4.0"
       }
     }
   ],

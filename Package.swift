@@ -31,6 +31,7 @@ let package = Package(
             from: "2.1.1",
         ),
         .package(url: "https://github.com/CharlesJS/SyncPolyfill", from: "0.2.1"),
+        .package(url: "https://github.com/CharlesJS/test-helpers", from: "0.4.0"),
         .package(url: "https://github.com/swiftlang/swift-syntax", "604.0.0"..<"900.0.0"),
     ],
     targets: [
@@ -48,7 +49,8 @@ let package = Package(
             dependencies: [
                 .product(name: "SystemPackage", package: "swift-system", condition: .when(platforms: [.linux])),
                 "FileReference",
-                "SyncPolyfill"
+                "SyncPolyfill",
+                .product(name: "DiskImageHelper", package: "test-helpers"),
             ],
             resources: [
                 .copy("Fixtures"),
